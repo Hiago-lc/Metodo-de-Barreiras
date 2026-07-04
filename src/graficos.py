@@ -3,8 +3,8 @@ import matplotlib.pyplot as plt
 
 
 # --- Gustavo Barcelos ---
-def exibir_graficos(lista_resultados, funcao_alvo):
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6))
+def exibir_graficos(lista_resultados, funcao_alvo, restricoes_num=None):
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(20, 6))
 
     x1_todos = []
     x2_todos = []
@@ -20,21 +20,49 @@ def exibir_graficos(lista_resultados, funcao_alvo):
     x2_min, x2_max = min(x2_todos) - margem_x2, max(x2_todos) + margem_x2
 
     X1_grid, X2_grid = np.meshgrid(
-        np.linspace(x1_min, x1_max, 100),
-        np.linspace(x2_min, x2_max, 100)
+        np.linspace(x1_min, x1_max, 200),
+        np.linspace(x2_min, x2_max, 200)
     )
 
     Z_grid = funcao_alvo([X1_grid, X2_grid])
 
+    cores = ["red", "blue", "green", "orange", "purple"]
+
     ax1.contour(X1_grid, X2_grid, Z_grid, levels=40, cmap="viridis")
 
-    cores = ["red", "blue", "green", "orange", "purple"]
+    if restricoes_num:
+        mascara_viavel = np.ones_like(X1_grid, dtype=bool)
+        for g_num in restricoes_num:
+            G_grid = g_num([X1_grid, X2_grid])
+            mascara_viavel &= (G_grid <= 0)
+
+        ax1.contourf(
+            X1_grid, X2_grid,
+            mascara_viavel.astype(float),
+            levels=[0.5, 1.5],
+            colors=["#2ecc71"],
+            alpha=0.25
+        )
+
+        for g_num in restricoes_num:
+            G_grid = g_num([X1_grid, X2_grid])
+            ax1.contour(
+                X1_grid, X2_grid, G_grid,
+                levels=[0],
+                colors="black",
+                linewidths=1.5,
+                linestyles="--"
+            )
+
+        ax1.plot([], [], color="#2ecc71", linewidth=8, alpha=0.25,
+                  label="Região viável")
+        ax1.plot([], [], color="black", linestyle="--",
+                  label="Fronteira da restrição")
 
     for i, res in enumerate(lista_resultados):
         cor = cores[i % len(cores)]
         nome = res["nome"]
         hist_x = res["hist_x"]
-        hist_f = res["hist_f"]
 
         ax1.plot(
             hist_x[:, 0],
@@ -64,7 +92,59 @@ def exibir_graficos(lista_resultados, funcao_alvo):
             markersize=10
         )
 
+    ax1.set_title("Curvas de Nível, Região de Viabilidade e Deslocamento")
+    ax1.set_xlabel("x")
+    ax1.set_ylabel("y")
+    ax1.legend(fontsize=8)
+
+    ax2.contour(X1_grid, X2_grid, Z_grid, levels=20, cmap="Greys", alpha=0.25)
+
+    for i, res in enumerate(lista_resultados):
+        cor = cores[i % len(cores)]
+        nome = res["nome"]
+        hist_x = res["hist_x"]
+
         ax2.plot(
+            hist_x[:, 0],
+            hist_x[:, 1],
+            marker="o",
+            color=cor,
+            linestyle="-",
+            label=nome,
+            markersize=4
+        )
+
+        if i == 0:
+            ax2.plot(
+                hist_x[0, 0],
+                hist_x[0, 1],
+                marker="s",
+                color="black",
+                markersize=8,
+                label="Início"
+            )
+
+        ax2.plot(
+            hist_x[-1, 0],
+            hist_x[-1, 1],
+            marker="*",
+            color=cor,
+            markersize=12,
+            label="Ótimo" if i == 0 else None
+        )
+
+    ax2.set_title("Deslocamento das Soluções (Plano x1-x2)")
+    ax2.set_xlabel("x1")
+    ax2.set_ylabel("x2")
+    ax2.legend(fontsize=8)
+    ax2.grid(True, alpha=0.3)
+
+    for i, res in enumerate(lista_resultados):
+        cor = cores[i % len(cores)]
+        nome = res["nome"]
+        hist_f = res["hist_f"]
+
+        ax3.plot(
             range(len(hist_f)),
             hist_f,
             marker="o",
@@ -74,16 +154,11 @@ def exibir_graficos(lista_resultados, funcao_alvo):
             markersize=4
         )
 
-    ax1.set_title("Curvas de Nível e Deslocamento")
-    ax1.set_xlabel("x")
-    ax1.set_ylabel("y")
-    ax1.legend()
-
-    ax2.set_title("Convergência da Função Objetivo")
-    ax2.set_xlabel("Iterações")
-    ax2.set_ylabel("f(x, y)")
-    ax2.legend()
-    ax2.grid(True)
+    ax3.set_title("Convergência da Função Objetivo")
+    ax3.set_xlabel("Iterações")
+    ax3.set_ylabel("f(x, y)")
+    ax3.legend(fontsize=8)
+    ax3.grid(True)
 
     plt.tight_layout()
     plt.show()
